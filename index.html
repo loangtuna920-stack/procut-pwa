@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#00d2ff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ProCut Studio - Video Editor</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+
+  <style>
+    :root {
+      --bg-dark: #0f1115;
+      --bg-panel: #181b21;
+      --bg-card: #21252d;
+      --border: #2e3440;
+      --accent: #00d2ff;
+      --accent-hover: #00b4dc;
+      --danger: #ff4757;
+      --text-main: #f1f2f6;
+      --text-muted: #9aa0a6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg-dark); color: var(--text-main);
+      height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    header {
+      height: 50px; background: var(--bg-panel); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 8px; flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; white-space: nowrap; }
+    .brand span { color: var(--accent); }
+    .header-actions { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+
+    button, select, input[type="text"], input[type="number"] {
+      background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 10px; font-size: 12px; outline: none; transition: 0.2s;
+    }
+    button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #000; border: none; }
+    .btn-install { background: #2ed573; color: #000; border: none; display: none; }
+    .btn-danger { background: var(--danger); color: #fff; border: none; }
+
+    .main-grid {
+      flex: 1; display: grid;
+      grid-template-columns: 280px 1fr 300px;
+      grid-template-rows: 1fr 175px;
+      grid-template-areas:
+        "left preview right"
+        "timeline timeline timeline";
+      min-height: 0; overflow: hidden;
+    }
+
+    .panel-left { grid-area: left; background: var(--bg-panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .panel-right { grid-area: right; background: var(--bg-panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .preview-area { grid-area: preview; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 12px; background: #0a0b0e; min-height: 0; overflow: hidden; }
+    .timeline-area { grid-area: timeline; background: var(--bg-panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; padding: 8px 14px; gap: 6px; overflow: hidden; }
+
+    .panel-tabs { display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .tab-btn {
+      flex: 1; background: transparent; border: none; border-radius: 0; padding: 10px 6px;
+      color: var(--text-muted); border-bottom: 2px solid transparent; justify-content: center;
+    }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(0,210,255,0.06); }
+    .panel-content { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+    .mobile-nav { display: none; background: var(--bg-panel); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+
+    .upload-box {
+      border: 2px dashed var(--border); border-radius: 8px; padding: 14px; text-align: center;
+      cursor: pointer; background: rgba(255,255,255,0.02);
+    }
+    .upload-box p { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+    input[type="file"] { display: none; }
+
+    .canvas-wrapper { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
+    canvas { max-width: 100%; max-height: 100%; object-fit: contain; background: #000; border: 1px solid #222; box-shadow: 0 8px 24px rgba(0,0,0,0.6); }
+
+    .transport-bar {
+      width: 100%; max-width: 650px; margin-top: 8px; padding: 6px 12px;
+      background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+    }
+    .timecode { font-family: monospace; font-size: 12px; color: var(--accent); }
+
+    .control-group { background: var(--bg-card); padding: 10px; border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
+    .control-group h4 { font-size: 11px; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.6px; }
+    .slider-row { display: flex; flex-direction: column; gap: 4px; }
+    .slider-label { display: flex; justify-content: space-between; font-size: 12px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 22px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .layer-item {
+      background: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 12px;
+    }
+    .layer-item.selected { border-color: var(--accent); }
+
+    .timeline-header { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted); }
+    .timeline-tracks {
+      flex: 1; background: var(--bg-dark); border: 1px solid var(--border); border-radius: 8px;
+      position: relative; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-around;
+      overflow: hidden; cursor: pointer; user-select: none;
+    }
+    .track {
+      height: 26px; background: rgba(255,255,255,0.03); border-radius: 4px; position: relative;
+      display: flex; align-items: center; padding: 0 8px; font-size: 10px; color: var(--text-muted);
+    }
+    .track-clip {
+      position: absolute; top: 2px; bottom: 2px; border-radius: 4px; display: flex;
+      align-items: center; padding: 0 6px; font-size: 10px; font-weight: 600; overflow: hidden; white-space: nowrap;
+    }
+    .clip-video { background: rgba(0, 210, 255, 0.28); border: 1px solid var(--accent); color: #fff; }
+    .clip-audio { background: rgba(46, 213, 115, 0.28); border: 1px solid #2ed573; color: #fff; }
+    .clip-text { background: rgba(255, 165, 2, 0.3); border: 1px solid #ffa502; color: #fff; }
+    .playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff4757; z-index: 10; pointer-events: none; }
+    .playhead::before { content: ''; position: absolute; top: 0; left: -5px; width: 12px; height: 10px; background: #ff4757; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none;
+      align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal-box {
+      background: var(--bg-panel); border: 1px solid var(--border); padding: 20px;
+      border-radius: 12px; width: 100%; max-width: 340px; text-align: center; display: flex; flex-direction: column; gap: 12px;
+    }
+    .progress-bar { width: 100%; height: 10px; background: var(--bg-dark); border-radius: 5px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s; }
+
+    @media (max-width: 899px) {
+      .main-grid { display: flex; flex-direction: column; }
+      .preview-area { order: 1; height: 35dvh; flex: none; padding: 8px; }
+      .timeline-area { order: 2; height: 120px; flex: none; padding: 6px 10px; }
+      .mobile-nav { display: flex; order: 3; }
+      .panel-left, .panel-right { order: 4; flex: 1; border: none; min-height: 0; }
+      .panel-tabs { display: none; }
+      .panel-right { display: none; }
+      .hide-mobile { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <video id="sourceVideo" playsinline style="display:none;"></video>
+  <audio id="sourceAudio" loop style="display:none;"></audio>
+
+  <header>
+    <div class="brand">🎬 ProCut <span>Studio</span></div>
+    <div class="header-actions">
+      <button id="installAppBtn" class="btn-install">📲 Install</button>
+      <select id="aspectRatio" aria-label="Rasio Aspek">
+        <option value="16:9">16:9</option>
+        <option value="9:16">9:16</option>
+        <option value="1:1">1:1</option>
+      </select>
+      <select id="fitMode" aria-label="Mode Layar">
+        <option value="contain">Fit</option>
+        <option value="cover">Fill</option>
+      </select>
+      <button id="exportBtn" class="btn-primary" disabled>⬇ Export</button>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <aside class="panel-left" id="panelLeft">
+      <div class="panel-tabs">
+        <button class="tab-btn active" onclick="switchDesktopTab('left', 'media', this)">Media</button>
+        <button class="tab-btn" onclick="switchDesktopTab('left', 'text', this)">Teks</button>
+      </div>
+
+      <div id="tab-media" class="panel-content">
+        <label class="upload-box">
+          <strong>+ Import Video Utama</strong>
+          <p>Pilih video MP4 / WebM / MOV</p>
+          <input type="file" id="videoInput" accept="video/*" />
+        </label>
+
+        <label class="upload-box">
+          <strong>+ Tambah Musik Latar (BGM)</strong>
+          <p>Pilih MP3 / WAV (Opsional)</p>
+          <input type="file" id="audioInput" accept="audio/*" />
+        </label>
+
+        <div class="control-group" id="mediaInfoBox" style="display:none;">
+          <h4>Info Video</h4>
+          <div style="font-size:12px; color:var(--text-muted);" id="videoInfoText">-</div>
+        </div>
+      </div>
+
+      <div id="tab-text" class="panel-content" style="display:none;">
+        <button id="addTextBtn" class="btn-primary" style="justify-content:center;" disabled>+ Tambah Layer Teks</button>
+        <div id="textLayersList" style="display:flex; flex-direction:column; gap:6px;"></div>
+
+        <div id="textEditorBox" class="control-group" style="display:none;">
+          <h4>Edit Teks Terpilih</h4>
+          <input type="text" id="txtContent" placeholder="Ketik teks..." />
+          <div class="grid-2">
+            <div class="slider-row">
+              <span class="slider-label">Ukuran</span>
+              <input type="number" id="txtSize" min="16" max="150" value="48" />
+            </div>
+            <div class="slider-row">
+              <span class="slider-label">Warna</span>
+              <input type="color" id="txtColor" value="#ffffff" style="width:100%; height:32px; padding:2px;" />
+            </div>
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Posisi X <span id="lblTxtX">50%</span></span>
+            <input type="range" id="txtX" min="0" max="100" value="50" />
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Posisi Y <span id="lblTxtY">80%</span></span>
+            <input type="range" id="txtY" min="0" max="100" value="80" />
+          </div>
+          <div class="grid-2">
+            <div class="slider-row">
+              <span class="slider-label">Mulai (dtk)</span>
+              <input type="number" id="txtStart" step="0.1" min="0" value="0" />
+            </div>
+            <div class="slider-row">
+              <span class="slider-label">Selesai (dtk)</span>
+              <input type="number" id="txtEnd" step="0.1" min="0" value="5" />
+            </div>
+          </div>
+          <button id="deleteTextBtn" class="btn-danger" style="justify-content:center;">Hapus Teks</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="preview-area">
+      <div class="canvas-wrapper">
+        <canvas id="previewCanvas" width="1280" height="720"></canvas>
+      </div>
+      <div class="transport-bar">
+        <div style="display:flex; gap:6px;">
+          <button id="playPauseBtn" disabled>▶ Play</button>
+          <button id="stopBtn" disabled>⏹ Awal</button>
+        </div>
+        <div class="timecode">
+          <span id="currentTimeLbl">00:00.0</span> / <span id="totalTimeLbl">00:00.0</span>
+        </div>
+      </div>
+    </main>
+
+    <aside class="panel-right" id="panelRight">
+      <div class="panel-tabs">
+        <button class="tab-btn active" onclick="switchDesktopTab('right', 'color', this)">Filter</button>
+        <button class="tab-btn" onclick="switchDesktopTab('right', 'transform', this)">Trim & Audio</button>
+      </div>
+
+      <div id="tab-color" class="panel-content">
+        <div class="control-group">
+          <h4>Color Grading</h4>
+          <div class="slider-row">
+            <span class="slider-label">Brightness <span id="valBright">100%</span></span>
+            <input type="range" id="fBright" min="0" max="200" value="100" />
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Contrast <span id="valContrast">100%</span></span>
+            <input type="range" id="fContrast" min="0" max="200" value="100" />
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Saturation <span id="valSaturate">100%</span></span>
+            <input type="range" id="fSaturate" min="0" max="200" value="100" />
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Hue Rotate <span id="valHue">0°</span></span>
+            <input type="range" id="fHue" min="0" max="360" value="0" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h4>Efek Visual</h4>
+          <div class="slider-row">
+            <span class="slider-label">Sepia (Vintage) <span id="valSepia">0%</span></span>
+            <input type="range" id="fSepia" min="0" max="100" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Grayscale (B&W) <span id="valGray">0%</span></span>
+            <input type="range" id="fGray" min="0" max="100" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Blur <span id="valBlur">0px</span></span>
+            <input type="range" id="fBlur" min="0" max="20" value="0" />
+          </div>
+          <button id="resetFilterBtn">Reset Semua Efek</button>
+        </div>
+      </div>
+
+      <div id="tab-transform" class="panel-content" style="display:none;">
+        <div class="control-group">
+          <h4>Potong Video (Trim)</h4>
+          <div class="slider-row">
+            <span class="slider-label">Trim Awal <span id="lblTrimStart">0.0s</span></span>
+            <input type="range" id="trimStart" min="0" max="10" step="0.1" value="0" disabled />
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Trim Akhir <span id="lblTrimEnd">0.0s</span></span>
+            <input type="range" id="trimEnd" min="0" max="10" step="0.1" value="0" disabled />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h4>Kecepatan Video</h4>
+          <div class="slider-row">
+            <span class="slider-label">Playback Speed <span id="lblSpeed">1.0x</span></span>
+            <input type="range" id="videoSpeed" min="0.25" max="2.5" step="0.25" value="1" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h4>Audio Mixer</h4>
+          <div class="slider-row">
+            <span class="slider-label">Volume Video Asli <span id="lblVolVid">100%</span></span>
+            <input type="range" id="volVideo" min="0" max="1.5" step="0.05" value="1" />
+          </div>
+          <div class="slider-row">
+            <span class="slider-label">Volume Musik (BGM) <span id="lblVolBgm">80%</span></span>
+            <input type="range" id="volBgm" min="0" max="1.5" step="0.05" value="0.8" />
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <nav class="mobile-nav">
+      <button class="tab-btn active" onclick="switchMobileTab('media', this)">📁 Media</button>
+      <button class="tab-btn" onclick="switchMobileTab('text', this)">📝 Teks</button>
+      <button class="tab-btn" onclick="switchMobileTab('color', this)">🎨 Filter</button>
+      <button class="tab-btn" onclick="switchMobileTab('transform', this)">✂ Trim</button>
+    </nav>
+
+    <section class="timeline-area">
+      <div class="timeline-header">
+        <span>TIMELINE <span class="hide-mobile">(Klik untuk menggeser Playhead)</span></span>
+        <span id="trimSummary">Output: 0.0 detik</span>
+      </div>
+      <div class="timeline-tracks" id="timelineContainer">
+        <div class="playhead" id="playhead" style="left: 0%;"></div>
+        <div class="track" id="trackTextContainer">Teks Overlay</div>
+        <div class="track" id="trackVideoContainer">
+          <div class="track-clip clip-video" id="clipVideoUI" style="left:0%; width:0%;">Video Track</div>
+        </div>
+        <div class="track" id="trackAudioContainer">
+          <div class="track-clip clip-audio" id="clipAudioUI" style="left:0%; width:0%; display:none;">Musik Latar</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-overlay" id="exportModal">
+    <div class="modal-box">
+      <h3>Sedang Merender Video...</h3>
+      <p style="font-size:12px; color:var(--text-muted);">Jangan tutup aplikasi selama proses rendering berlangsung.</p>
+      <div class="progress-bar"><div class="progress-fill" id="exportProgress"></div></div>
+      <div id="exportPercent" style="font-weight:700; color:var(--accent);">0%</div>
+    </div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW error:', err));
+      });
+    }
+
+    let deferredPrompt = null;
+    const installAppBtn = document.getElementById('installAppBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installAppBtn.style.display = 'inline-flex';
+    });
+    installAppBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      if (outcome === 'accepted') installAppBtn.style.display = 'none';
+    });
+
+    function switchDesktopTab(side, tabName, btn) {
+      const panel = side === 'left' ? document.getElementById('panelLeft') : document.getElementById('panelRight');
+      panel.querySelectorAll('.panel-content').forEach(el => el.style.display = 'none');
+      document.getElementById('tab-' + tabName).style.display = 'flex';
+      btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function switchMobileTab(tabName, btn) {
+      const pLeft = document.getElementById('panelLeft');
+      const pRight = document.getElementById('panelRight');
+      const isLeft = (tabName === 'media' || tabName === 'text');
+
+      pLeft.style.display = isLeft ? 'flex' : 'none';
+      pRight.style.display = isLeft ? 'none' : 'flex';
+
+      document.querySelectorAll('.panel-content').forEach(el => el.style.display = 'none');
+      document.getElementById('tab-' + tabName).style.display = 'flex';
+
+      btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 900) {
+        document.getElementById('panelLeft').style.display = 'flex';
+        document.getElementById('panelRight').style.display = 'flex';
+      }
+    });
+
+    const video = document.getElementById('sourceVideo');
+    const bgm = document.getElementById('sourceAudio');
+    const canvas = document.getElementById('previewCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let videoLoaded = false, bgmLoaded = false, isExporting = false;
+    let trimStartVal = 0, trimEndVal = 0;
+    let textLayers = [], selectedTextId = null;
+
+    let audioCtx = null, videoGain = null, bgmGain = null, mediaStreamDest = null;
+
+    function initAudioGraph() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const videoSrc = audioCtx.createMediaElementSource(video);
+      const bgmSrc = audioCtx.createMediaElementSource(bgm);
+
+      videoGain = audioCtx.createGain();
+      bgmGain = audioCtx.createGain();
+      mediaStreamDest = audioCtx.createMediaStreamDestination();
+
+      videoSrc.connect(videoGain);
+      bgmSrc.connect(bgmGain);
+
+      videoGain.connect(audioCtx.destination);
+      videoGain.connect(mediaStreamDest);
+      bgmGain.connect(audioCtx.destination);
+      bgmGain.connect(mediaStreamDest);
+
+      videoGain.gain.value = parseFloat(document.getElementById('volVideo').value);
+      bgmGain.gain.value = parseFloat(document.getElementById('volBgm').value);
+    }
+
+    function formatTime(sec) {
+      if (isNaN(sec)) return '00:00.0';
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toFixed(1).padStart(4, '0');
+      return `${m}:${s}`;
+    }
+
+    document.getElementById('videoInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      initAudioGraph();
+      video.src = URL.createObjectURL(file);
+      video.onloadedmetadata = () => {
+        videoLoaded = true;
+        trimStartVal = 0;
+        trimEndVal = video.duration;
+
+        const tStart = document.getElementById('trimStart');
+        const tEnd = document.getElementById('trimEnd');
+        tStart.max = video.duration; tStart.value = 0; tStart.disabled = false;
+        tEnd.max = video.duration; tEnd.value = video.duration; tEnd.disabled = false;
+
+        document.getElementById('lblTrimStart').textContent = '0.0s';
+        document.getElementById('lblTrimEnd').textContent = video.duration.toFixed(1) + 's';
+        document.getElementById('totalTimeLbl').textContent = formatTime(video.duration);
+
+        document.getElementById('playPauseBtn').disabled = false;
+        document.getElementById('stopBtn').disabled = false;
+        document.getElementById('exportBtn').disabled = false;
+        document.getElementById('addTextBtn').disabled = false;
+
+        document.getElementById('mediaInfoBox').style.display = 'block';
+        document.getElementById('videoInfoText').textContent =
+          `${file.name} (${video.videoWidth}x${video.videoHeight} | ${video.duration.toFixed(1)}s)`;
+
+        video.currentTime = 0;
+        updateTimelineUI();
+      };
+    });
+
+    document.getElementById('audioInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      initAudioGraph();
+      bgm.src = URL.createObjectURL(file);
+      bgmLoaded = true;
+      document.getElementById('clipAudioUI').style.display = 'flex';
+      document.getElementById('clipAudioUI').textContent = '🎵 ' + file.name;
+      updateTimelineUI();
+    });
+
+    document.getElementById('aspectRatio').addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val === '16:9') { canvas.width = 1280; canvas.height = 720; }
+      else if (val === '9:16') { canvas.width = 720; canvas.height = 1280; }
+      else { canvas.width = 1080; canvas.height = 1080; }
+    });
+
+    const filterInputs = ['fBright', 'fContrast', 'fSaturate', 'fHue', 'fSepia', 'fGray', 'fBlur'];
+    filterInputs.forEach(id => document.getElementById(id).addEventListener('input', updateFilterLabels));
+
+    function updateFilterLabels() {
+      document.getElementById('valBright').textContent = document.getElementById('fBright').value + '%';
+      document.getElementById('valContrast').textContent = document.getElementById('fContrast').value + '%';
+      document.getElementById('valSaturate').textContent = document.getElementById('fSaturate').value + '%';
+      document.getElementById('valHue').textContent = document.getElementById('fHue').value + '°';
+      document.getElementById('valSepia').textContent = document.getElementById('fSepia').value + '%';
+      document.getElementById('valGray').textContent = document.getElementById('fGray').value + '%';
+      document.getElementById('valBlur').textContent = document.getElementById('fBlur').value + 'px';
+    }
+
+    document.getElementById('resetFilterBtn').addEventListener('click', () => {
+      document.getElementById('fBright').value = 100;
+      document.getElementById('fContrast').value = 100;
+      document.getElementById('fSaturate').value = 100;
+      document.getElementById('fHue').value = 0;
+      document.getElementById('fSepia').value = 0;
+      document.getElementById('fGray').value = 0;
+      document.getElementById('fBlur').value = 0;
+      updateFilterLabels();
+    });
+
+    document.getElementById('trimStart').addEventListener('input', (e) => {
+      let val = parseFloat(e.target.value);
+      if (val >= trimEndVal - 0.2) { val = Math.max(0, trimEndVal - 0.2); e.target.value = val; }
+      trimStartVal = val;
+      document.getElementById('lblTrimStart').textContent = val.toFixed(1) + 's';
+      if (video.currentTime < trimStartVal) video.currentTime = trimStartVal;
+      updateTimelineUI();
+    });
+
+    document.getElementById('trimEnd').addEventListener('input', (e) => {
+      let val = parseFloat(e.target.value);
+      if (val <= trimStartVal + 0.2) { val = Math.min(video.duration, trimStartVal + 0.2); e.target.value = val; }
+      trimEndVal = val;
+      document.getElementById('lblTrimEnd').textContent = val.toFixed(1) + 's';
+      if (video.currentTime > trimEndVal) video.currentTime = trimEndVal;
+      updateTimelineUI();
+    });
+
+    document.getElementById('videoSpeed').addEventListener('input', (e) => {
+      const spd = parseFloat(e.target.value);
+      video.playbackRate = spd;
+      document.getElementById('lblSpeed').textContent = spd + 'x';
+      updateTimelineUI();
+    });
+
+    document.getElementById('volVideo').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      document.getElementById('lblVolVid').textContent = Math.round(v * 100) + '%';
+      if (videoGain) videoGain.gain.value = v;
+    });
+
+    document.getElementById('volBgm').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      document.getElementById('lblVolBgm').textContent = Math.round(v * 100) + '%';
+      if (bgmGain) bgmGain.gain.value = v;
+    });
+
+    document.getElementById('addTextBtn').addEventListener('click', () => {
+      const id = Date.now();
+      textLayers.push({
+        id, text: 'Teks Keren', size: 54, color: '#ffffff',
+        x: 50, y: 80, start: trimStartVal, end: Math.min(trimEndVal, trimStartVal + 5)
+      });
+      selectTextLayer(id);
+      renderTextLayersUI();
+      updateTimelineUI();
+    });
+
+    function selectTextLayer(id) {
+      selectedTextId = id;
+      const layer = textLayers.find(l => l.id === id);
+      const box = document.getElementById('textEditorBox');
+      if (!layer) { box.style.display = 'none'; return; }
+      box.style.display = 'flex';
+      document.getElementById('txtContent').value = layer.text;
+      document.getElementById('txtSize').value = layer.size;
+      document.getElementById('txtColor').value = layer.color;
+      document.getElementById('txtX').value = layer.x;
+      document.getElementById('txtY').value = layer.y;
+      document.getElementById('lblTxtX').textContent = layer.x + '%';
+      document.getElementById('lblTxtY').textContent = layer.y + '%';
+      document.getElementById('txtStart').value = layer.start.toFixed(1);
+      document.getElementById('txtEnd').value = layer.end.toFixed(1);
+      renderTextLayersUI();
+    }
+
+    function renderTextLayersUI() {
+      const list = document.getElementById('textLayersList');
+      list.innerHTML = '';
+      textLayers.forEach(l => {
+        const div = document.createElement('div');
+        div.className = 'layer-item' + (l.id === selectedTextId ? ' selected' : '');
+        div.innerHTML = `<span>📝 ${l.text.substring(0, 16)}</span><small style="color:var(--text-muted)">${l.start.toFixed(1)}s-${l.end.toFixed(1)}s</small>`;
+        div.onclick = () => selectTextLayer(l.id);
+        list.appendChild(div);
+      });
+    }
+
+    ['txtContent', 'txtSize', 'txtColor', 'txtX', 'txtY', 'txtStart', 'txtEnd'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        const layer = textLayers.find(l => l.id === selectedTextId);
+        if (!layer) return;
+        layer.text = document.getElementById('txtContent').value;
+        layer.size = parseInt(document.getElementById('txtSize').value) || 40;
+        layer.color = document.getElementById('txtColor').value;
+        layer.x = parseInt(document.getElementById('txtX').value);
+        layer.y = parseInt(document.getElementById('txtY').value);
+        layer.start = parseFloat(document.getElementById('txtStart').value) || 0;
+        layer.end = parseFloat(document.getElementById('txtEnd').value) || 0;
+        document.getElementById('lblTxtX').textContent = layer.x + '%';
+        document.getElementById('lblTxtY').textContent = layer.y + '%';
+        renderTextLayersUI();
+        updateTimelineUI();
+      });
+    });
+
+    document.getElementById('deleteTextBtn').addEventListener('click', () => {
+      textLayers = textLayers.filter(l => l.id !== selectedTextId);
+      selectedTextId = null;
+      document.getElementById('textEditorBox').style.display = 'none';
+      renderTextLayersUI();
+      updateTimelineUI();
+    });
+
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    playPauseBtn.addEventListener('click', async () => {
+      if (!videoLoaded) return;
+      if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+
+      if (video.paused) {
+        if (video.currentTime >= trimEndVal || video.currentTime < trimStartVal) {
+          video.currentTime = trimStartVal;
+        }
+        await video.play();
+        if (bgmLoaded) {
+          bgm.currentTime = Math.max(0, video.currentTime - trimStartVal) % (bgm.duration || 1);
+          await bgm.play();
+        }
+        playPauseBtn.textContent = '⏸ Pause';
+      } else {
+        video.pause();
+        if (bgmLoaded) bgm.pause();
+        playPauseBtn.textContent = '▶ Play';
+      }
+    });
+
+    document.getElementById('stopBtn').addEventListener('click', () => {
+      if (!videoLoaded) return;
+      video.pause();
+      if (bgmLoaded) bgm.pause();
+      video.currentTime = trimStartVal;
+      playPauseBtn.textContent = '▶ Play';
+    });
+
+    document.getElementById('timelineContainer').addEventListener('click', (e) => {
+      if (!videoLoaded || isExporting) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      video.currentTime = ratio * video.duration;
+      if (bgmLoaded && !video.paused) {
+        bgm.currentTime = Math.max(0, video.currentTime - trimStartVal) % (bgm.duration || 1);
+      }
+    });
+
+    function updateTimelineUI() {
+      if (!videoLoaded) return;
+      const dur = video.duration || 1;
+      const leftPct = (trimStartVal / dur) * 100;
+      const widthPct = ((trimEndVal - trimStartVal) / dur) * 100;
+
+      document.getElementById('clipVideoUI').style.left = leftPct + '%';
+      document.getElementById('clipVideoUI').style.width = widthPct + '%';
+      document.getElementById('clipAudioUI').style.left = leftPct + '%';
+      document.getElementById('clipAudioUI').style.width = widthPct + '%';
+
+      const tContainer = document.getElementById('trackTextContainer');
+      tContainer.innerHTML = textLayers.length ? '' : 'Teks Overlay';
+      textLayers.forEach(l => {
+        const div = document.createElement('div');
+        div.className = 'track-clip clip-text';
+        div.style.left = Math.min(100, (l.start / dur) * 100) + '%';
+        div.style.width = Math.max(2, ((l.end - l.start) / dur) * 100) + '%';
+        div.textContent = l.text;
+        tContainer.appendChild(div);
+      });
+
+      const outDur = (trimEndVal - trimStartVal) / video.playbackRate;
+      document.getElementById('trimSummary').textContent = `Output: ${outDur.toFixed(1)} dtk`;
+    }
+
+    function renderLoop() {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (videoLoaded && video.readyState >= 2) {
+        if (!video.paused && video.currentTime >= trimEndVal) {
+          if (isExporting) {
+            finishExport();
+          } else {
+            video.pause();
+            if (bgmLoaded) bgm.pause();
+            video.currentTime = trimStartVal;
+            playPauseBtn.textContent = '▶ Play';
+          }
+        }
+
+        const b = document.getElementById('fBright').value;
+        const c = document.getElementById('fContrast').value;
+        const s = document.getElementById('fSaturate').value;
+        const h = document.getElementById('fHue').value;
+        const sp = document.getElementById('fSepia').value;
+        const g = document.getElementById('fGray').value;
+        const bl = document.getElementById('fBlur').value;
+        ctx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%) hue-rotate(${h}deg) sepia(${sp}%) grayscale(${g}%) blur(${bl}px)`;
+
+        const fit = document.getElementById('fitMode').value;
+        const vRatio = video.videoWidth / video.videoHeight;
+        const cRatio = canvas.width / canvas.height;
+        let drawW, drawH, drawX, drawY;
+
+        if ((fit === 'contain' && vRatio > cRatio) || (fit === 'cover' && vRatio < cRatio)) {
+          drawW = canvas.width; drawH = canvas.width / vRatio;
+          drawX = 0; drawY = (canvas.height - drawH) / 2;
+        } else {
+          drawH = canvas.height; drawW = canvas.height * vRatio;
+          drawX = (canvas.width - drawW) / 2; drawY = 0;
+        }
+
+        ctx.drawImage(video, drawX, drawY, drawW, drawH);
+        ctx.filter = 'none';
+
+        const curT = video.currentTime;
+        textLayers.forEach(layer => {
+          if (curT >= layer.start && curT <= layer.end) {
+            ctx.font = `bold ${layer.size}px "Segoe UI", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const px = (layer.x / 100) * canvas.width;
+            const py = (layer.y / 100) * canvas.height;
+            ctx.lineWidth = Math.max(3, layer.size * 0.1);
+            ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+            ctx.strokeText(layer.text, px, py);
+            ctx.fillStyle = layer.color;
+            ctx.fillText(layer.text, px, py);
+          }
+        });
+
+        document.getElementById('currentTimeLbl').textContent = formatTime(curT);
+        document.getElementById('playhead').style.left = ((curT / (video.duration || 1)) * 100) + '%';
+
+        if (isExporting) {
+          const pct = Math.min(100, Math.max(0, ((curT - trimStartVal) / Math.max(0.1, trimEndVal - trimStartVal)) * 100));
+          document.getElementById('exportProgress').style.width = pct + '%';
+          document.getElementById('exportPercent').textContent = Math.round(pct) + '%';
+        }
+      } else {
+        ctx.fillStyle = '#666';
+        ctx.font = '24px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Ketuk "+ Import Video Utama" untuk Memulai', canvas.width / 2, canvas.height / 2);
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+    requestAnimationFrame(renderLoop);
+
+    let mediaRecorder = null, recordedChunks = [];
+
+    document.getElementById('exportBtn').addEventListener('click', async () => {
+      if (!videoLoaded || isExporting) return;
+      if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+
+      isExporting = true;
+      recordedChunks = [];
+      document.getElementById('exportModal').style.display = 'flex';
+
+      video.pause();
+      if (bgmLoaded) bgm.pause();
+      video.currentTime = trimStartVal;
+
+      const canvasStream = canvas.captureStream(30);
+      const combinedStream = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...mediaStreamDest.stream.getAudioTracks()
+      ]);
+
+      const mimeOptions = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      const supportedMime = mimeOptions.find(m => MediaRecorder.isTypeSupported(m)) || '';
+
+      mediaRecorder = new MediaRecorder(combinedStream, supportedMime ? { mimeType: supportedMime, videoBitsPerSecond: 5000000 } : {});
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ProCut_Export_${Date.now()}.webm`;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        isExporting = false;
+        document.getElementById('exportModal').style.display = 'none';
+        playPauseBtn.textContent = '▶ Play';
+      };
+
+      setTimeout(async () => {
+        mediaRecorder.start(100);
+        await video.play();
+        if (bgmLoaded) {
+          bgm.currentTime = 0;
+          await bgm.play();
+        }
+      }, 250);
+    });
+
+    function finishExport() {
+      video.pause();
+      if (bgmLoaded) bgm.pause();
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+    }
+  </script>
+</body>
+</html>
