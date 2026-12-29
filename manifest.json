@@ -1,0 +1,19 @@
+{
+  "name": "ProCut Studio - Video Editor",
+  "short_name": "ProCut",
+  "description": "Aplikasi Editor Video lengkap di browser dan Android",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1115",
+  "theme_color": "#00d2ff",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
